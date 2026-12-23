@@ -1,100 +1,1028 @@
-<html>
+<!doctype html>
+<html lang="en">
   <head>
-    <title>WGSL sandbox</title>
-    <!-- until Mar 14, 2023 -->
-    <meta http-equiv="origin-trial" content="AuAJ9luQMUJskUGQV2N0/f4npVVeYTtnNk9Gq9hbYEr2cB9DYWTUSVK/HDkMaVP+HlXuHrlPFCTNsiKCbJAIFg8AAABTeyJvcmlnaW4iOiJodHRwczovL3Rha2FoaXJveC5naXRodWIuaW86NDQzIiwiZmVhdHVyZSI6IldlYkdQVSIsImV4cGlyeSI6MTY5MTcxMTk5OX0=">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="SigmaGPU Academy is a browser based WGSL editor for learning WebGPU shaders.">
+    <meta name="color-scheme" content="dark">
+    <title>SigmaGPU Academy</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.63.1/codemirror.min.js"></script>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.63.1/codemirror.min.css" />
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.63.1/theme/ayu-dark.min.css" />
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.63.1/mode/javascript/javascript.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.63.1/codemirror.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.63.1/theme/ayu-dark.min.css">
     <style>
-      body {
-        position: absolute;
-        margin: 0;
-        overflow: hidden;
-        background: #000;
-        color: #fff;
+      :root {
+        --bg: #0b1020;
+        --sidebar: #241b3a;
+        --panel: #111827;
+        --panel-strong: #0d1526;
+        --line: rgba(148, 163, 184, 0.18);
+        --text: #e5e7eb;
+        --muted: #9aa7bd;
+        --accent: #9a8cff;
+        --success: #34d399;
+        --warning: #fbbf24;
+        --error: #fb7185;
+        --radius: 14px;
       }
 
-      #info {
-        opacity: 0.8;
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        height: 100%;
+      }
+
+      body {
+        margin: 0;
+        overflow: hidden;
+        background: var(--bg);
+        color: var(--text);
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      }
+
+      button,
+      select,
+      input {
+        font: inherit;
+      }
+
+      button,
+      select,
+      a {
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      :focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 3px;
+      }
+
+      #app {
+        display: grid;
+        grid-template-columns: 252px minmax(0, 1fr);
+        height: 100dvh;
+        background: var(--bg);
+      }
+
+      #previewMount:fullscreen,
+      #editorWrap:fullscreen {
+        width: 100%;
+        height: 100%;
+      }
+
+      #previewMount:fullscreen {
+        background: #000;
+      }
+
+      #editorWrap:fullscreen {
+        background: var(--panel-strong);
+      }
+
+      .sidebar {
+        display: flex;
+        flex-direction: column;
+        gap: 26px;
+        min-height: 0;
+        padding: 30px 22px 22px;
+        overflow-y: auto;
+        background: var(--sidebar);
+      }
+
+      .eyebrow {
+        margin: 0 0 8px;
+        color: #c4b5fd;
+        font-size: 0.72rem;
+        font-weight: 700;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+      }
+
+      h1 {
+        margin: 0;
+        color: #f8fafc;
+        font-size: 1.72rem;
+        line-height: 1.08;
+        letter-spacing: -0.035em;
+      }
+
+      .brand-copy {
+        margin: 12px 0 0;
+        color: #cbd5e1;
+        font-size: 0.92rem;
+        line-height: 1.55;
+      }
+
+      #statusButton {
+        display: grid;
+        grid-template-columns: 10px minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 11px;
+        width: 100%;
+        padding: 13px 14px;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        border-radius: var(--radius);
+        background: rgba(255, 255, 255, 0.07);
+        color: var(--text);
+        text-align: left;
+        cursor: pointer;
+      }
+
+      #statusButton:hover:not(:disabled) {
+        background: rgba(255, 255, 255, 0.11);
+      }
+
+      #statusButton:disabled {
+        cursor: default;
+        opacity: 0.82;
+      }
+
+      #statusButton:disabled #statusChevron {
+        visibility: hidden;
+      }
+
+      #statusDot {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: var(--muted);
+      }
+
+      #statusButton[data-state="success"] #statusDot {
+        background: var(--success);
+      }
+
+      #statusButton[data-state="warning"] #statusDot {
+        background: var(--warning);
+      }
+
+      #statusButton[data-state="error"] #statusDot {
+        background: var(--error);
+      }
+
+      #statusText {
+        display: block;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      #statusDetail {
+        display: block;
+        line-height: 1.35;
+        overflow-wrap: anywhere;
+      }
+
+      #statusText {
+        font-weight: 700;
+      }
+
+      #statusDetail {
+        margin-top: 2px;
+        color: #cbd5e1;
+        font-size: 0.8rem;
+      }
+
+      #statusChevron {
+        color: #cbd5e1;
+        font-size: 1.25rem;
+        line-height: 1;
+        transition: transform 160ms ease;
+      }
+
+      #statusButton[aria-expanded="true"] #statusChevron {
+        transform: rotate(90deg);
+      }
+
+      .controls {
+        display: grid;
+        gap: 18px;
+      }
+
+      .control {
+        display: grid;
+        gap: 8px;
+        color: #ddd6fe;
+        font-size: 0.76rem;
+        font-weight: 700;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+      }
+
+      .control select {
+        width: 100%;
+        padding: 10px 11px;
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        border-radius: 10px;
+        background: rgba(15, 23, 42, 0.42);
+        color: var(--text);
+        letter-spacing: normal;
+        text-transform: none;
+      }
+
+      .control--toggle {
+        grid-template-columns: 1fr auto;
+        align-items: center;
+        cursor: pointer;
+      }
+
+      .control--toggle input {
+        width: 19px;
+        height: 19px;
+        margin: 0;
+        accent-color: var(--accent);
+      }
+
+      #sourceLink {
+        margin-top: auto;
+        color: #ddd6fe;
+        font-size: 0.9rem;
+        font-weight: 650;
+        text-decoration: none;
+      }
+
+      #sourceLink:hover {
+        color: #fff;
+        text-decoration: underline;
+        text-underline-offset: 4px;
+      }
+
+      .workspace {
+        display: grid;
+        grid-template-columns: minmax(420px, 1.05fr) minmax(340px, 0.95fr);
+        gap: 1px;
+        min-width: 0;
+        min-height: 0;
+        background: var(--line);
+      }
+
+      .panel {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        min-height: 0;
+        background: var(--panel);
+      }
+
+      .panel-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        min-height: 50px;
+        padding: 0 18px;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .panel-header h2 {
+        margin: 0;
+        font-size: 0.76rem;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+      }
+
+      .panel-header span {
+        color: var(--muted);
+        font-size: 0.82rem;
+      }
+
+      .editor-wrap,
+      #previewMount {
+        position: relative;
+        flex: 1;
+        min-height: 0;
+      }
+
+      .editor-wrap {
+        background: var(--panel-strong);
       }
 
       .CodeMirror {
         position: absolute;
-        width: 98%;
-        height: 90vh;
-        margin: 5% 1% 1% 1%;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        background: var(--panel-strong);
+        color: var(--text);
+        font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+        font-size: 14px;
+        line-height: 1.58;
+      }
+
+      .CodeMirror-gutters {
+        border-right: 1px solid var(--line);
+        background: #0a1120;
+      }
+
+      .CodeMirror-linenumber {
+        color: #64748b;
       }
 
       .CodeMirror-cursor {
-        border-left: 1px solid #fff !important;
+        border-left: 2px solid var(--accent);
+      }
+
+      .CodeMirror-selected {
+        background: rgba(154, 140, 255, 0.24) !important;
       }
 
       .errorMark {
-        background: #660;
+        background: rgba(251, 113, 133, 0.24);
+        text-decoration: underline wavy var(--error) 1px;
+        text-underline-offset: 3px;
       }
 
-      #controls {
-        position: absolute;
-        margin: 10px 0 0 5px;
-        width: 90%;
+      .warningMark {
+        background: rgba(251, 191, 36, 0.18);
+        text-decoration: underline wavy var(--warning) 1px;
+        text-underline-offset: 3px;
       }
 
-      #statusSpan {
-        background: #fff;
-        padding: 5px;
-        margin: 5px;
-      }
-
-      #compiledStatus {
-        color: #0f0;
-      }
-
-      #errorStatus {
-        color: #f00;
-      }
-
-      #geometrySelect {
-        margin: 5px;
-      }
-
-      #cameraSelect {
-        margin: 5px;
-      }
-
-      #sourceLink {
-        position: absolute;
-        top: 5px;
-        right: 10px;
-        padding: 5px;
+      #previewMount {
+        overflow: hidden;
         background: #000;
+      }
+
+      #previewMount canvas {
+        display: block;
+        width: 100% !important;
+        height: 100% !important;
+      }
+
+      .fullscreen-button {
+        position: absolute;
+        right: 16px;
+        bottom: 16px;
+        z-index: 5;
+        display: grid;
+        place-items: center;
+        width: 42px;
+        height: 42px;
+        padding: 0;
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        border-radius: 50%;
+        background: rgba(15, 23, 42, 0.78);
         color: #fff;
+        cursor: pointer;
+        backdrop-filter: blur(10px);
+      }
+
+      .fullscreen-button:hover {
+        background: rgba(36, 27, 58, 0.92);
+      }
+
+      .fullscreen-button {
+        color: #fff;
+      }
+
+      #editorFullscreenButton {
+        z-index: 20;
+      }
+
+      .fullscreen-button svg {
+        display: block;
+        width: 19px;
+        height: 19px;
+        fill: none;
+        stroke: #fff;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        stroke-width: 2;
+      }
+
+      .fullscreen-button[data-state="enter"] .icon-enter,
+      .fullscreen-button[data-state="exit"] .icon-exit {
+        display: block;
+      }
+
+      .fullscreen-button[data-state="enter"] .icon-exit,
+      .fullscreen-button[data-state="exit"] .icon-enter {
+        display: none;
+      }
+
+      #errorTrace {
+        position: fixed;
+        top: 18px;
+        right: 18px;
+        bottom: 18px;
+        z-index: 30;
+        display: flex;
+        flex-direction: column;
+        width: min(540px, calc(100vw - 36px));
+        overflow: hidden;
+        border: 1px solid rgba(148, 163, 184, 0.28);
+        border-radius: 18px;
+        background: rgba(13, 21, 38, 0.985);
+        box-shadow: 0 24px 70px rgba(0, 0, 0, 0.48);
+      }
+
+      #errorTrace[hidden] {
+        display: none !important;
+      }
+
+      .trace-header {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 18px;
+        padding: 20px 20px 14px;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .trace-header .eyebrow {
+        color: var(--accent);
+      }
+
+      .trace-header h2 {
+        margin: 0;
+        font-size: 1.28rem;
+        letter-spacing: -0.025em;
+      }
+
+      .trace-actions {
+        display: flex;
+        gap: 8px;
+      }
+
+      .trace-actions button {
+        min-height: 36px;
+        padding: 0 12px;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.06);
+        color: var(--text);
+        cursor: pointer;
+      }
+
+      .trace-actions button:hover {
+        background: rgba(255, 255, 255, 0.11);
+      }
+
+      #closeTraceButton {
+        width: 36px;
+        padding: 0;
+        font-size: 1.2rem;
+        line-height: 1;
+      }
+
+      #traceSummary {
+        margin: 0;
+        padding: 14px 20px 4px;
+        color: var(--muted);
+        font-size: 0.9rem;
+        line-height: 1.5;
+      }
+
+      #traceList {
+        display: grid;
+        align-content: start;
+        gap: 10px;
+        padding: 14px 16px 18px;
+        overflow-y: auto;
+      }
+
+      .trace-entry {
+        width: 100%;
+        padding: 13px 14px;
+        border: 1px solid var(--line);
+        border-left: 3px solid var(--muted);
+        border-radius: 12px;
+        background: rgba(255, 255, 255, 0.045);
+        color: var(--text);
+        text-align: left;
+        cursor: pointer;
+      }
+
+      .trace-entry:hover {
+        background: rgba(255, 255, 255, 0.08);
+      }
+
+      .trace-entry[data-severity="error"] {
+        border-left-color: var(--error);
+      }
+
+      .trace-entry[data-severity="warning"] {
+        border-left-color: var(--warning);
+      }
+
+      .trace-entry[data-severity="info"] {
+        border-left-color: var(--accent);
+      }
+
+      .trace-entry__meta {
+        display: block;
+        margin-bottom: 6px;
+        color: var(--muted);
+        font-size: 0.76rem;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+
+      .trace-entry__message {
+        display: block;
+        line-height: 1.5;
+        overflow-wrap: anywhere;
+      }
+
+      .trace-entry__source,
+      .trace-entry__caret {
+        display: block;
+        overflow-x: auto;
+        font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+        font-size: 0.82rem;
+        line-height: 1.45;
+        white-space: pre;
+      }
+
+      .trace-entry__source {
+        margin-top: 10px;
+        padding: 9px 10px 0;
+        border-radius: 8px 8px 0 0;
+        background: rgba(0, 0, 0, 0.28);
+        color: #dbeafe;
+      }
+
+      .trace-entry__caret {
+        padding: 0 10px 9px;
+        border-radius: 0 0 8px 8px;
+        background: rgba(0, 0, 0, 0.28);
+        color: var(--error);
+      }
+
+      .trace-entry[data-severity="warning"] .trace-entry__caret {
+        color: var(--warning);
+      }
+
+      #traceEmpty {
+        margin: 0;
+        padding: 18px 20px;
+        color: var(--muted);
+      }
+
+      @media (max-width: 1080px) {
+        #app {
+          grid-template-columns: 220px minmax(0, 1fr);
+        }
+
+        .workspace {
+          grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        }
+      }
+
+      @media (max-width: 860px) {
+        #app {
+          grid-template-columns: 1fr;
+          grid-template-rows: auto minmax(0, 1fr);
+        }
+
+        .sidebar {
+          gap: 16px;
+          padding: 18px;
+          overflow: visible;
+        }
+
+        .brand {
+          display: flex;
+          align-items: baseline;
+          justify-content: space-between;
+          gap: 18px;
+        }
+
+        .brand .eyebrow {
+          margin: 0;
+        }
+
+        h1 {
+          font-size: 1.35rem;
+        }
+
+        .brand-copy {
+          display: none;
+        }
+
+        .controls {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 12px;
+        }
+
+        #sourceLink {
+          display: none;
+        }
+
+        .workspace {
+          grid-template-columns: 1fr;
+          grid-template-rows: minmax(220px, 36dvh) minmax(0, 1fr);
+        }
+
+        #previewPanel {
+          order: -1;
+        }
+      }
+
+      @media (max-width: 560px) {
+        .controls {
+          grid-template-columns: 1fr 1fr;
+        }
+
+        .control--toggle {
+          grid-column: 1 / -1;
+          min-height: 42px;
+          padding: 0 12px;
+          border: 1px solid rgba(255, 255, 255, 0.14);
+          border-radius: 10px;
+        }
+
+        .panel-header {
+          min-height: 44px;
+          padding: 0 14px;
+        }
+
+        #errorTrace {
+          top: 10px;
+          right: 10px;
+          bottom: 10px;
+          width: calc(100vw - 20px);
+          border-radius: 14px;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        #statusChevron {
+          transition: none;
+        }
+      }
+
+      .sidebar {
+        overflow-y: auto;
+      }
+
+      .sidebar-section {
+        margin-top: 1.25rem;
+      }
+
+      .sidebar-section h2 {
+        margin: 0 0 0.65rem;
+        color: #94a3b8;
+        font-size: 0.78rem;
+        font-weight: 700;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+      }
+
+      .interaction-dropdown {
+        border: 1px solid rgba(148, 163, 184, 0.22);
+        border-radius: 14px;
+        background: rgba(15, 23, 42, 0.55);
+        padding: 0.75rem 0.85rem;
+      }
+
+      .interaction-dropdown summary {
+        cursor: pointer;
+        color: #e5e7eb;
+        font-weight: 650;
+      }
+
+      .interaction-list {
+        display: grid;
+        gap: 0.55rem;
+        margin-top: 0.8rem;
+      }
+
+      .interaction-group {
+        margin: 0.35rem 0 0;
+        color: #94a3b8;
+        font-size: 0.72rem;
+        font-weight: 700;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+      }
+
+      .interaction-option {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.6rem;
+        cursor: pointer;
+        color: #e5e7eb;
+      }
+
+      .interaction-option input {
+        margin-top: 0.2rem;
+        accent-color: #ec4899;
+      }
+
+      .interaction-option strong {
+        display: block;
+        font-size: 0.92rem;
+        font-weight: 600;
+      }
+
+      .interaction-option code {
+        display: block;
+        margin-top: 0.1rem;
+        color: #94a3b8;
+        font-size: 0.72rem;
+      }
+
+      .section-hint,
+      #exampleDescription {
+        margin: 0.65rem 0 0;
+        color: #94a3b8;
+        font-size: 0.85rem;
+        line-height: 1.45;
+      }
+
+      #exampleSelect {
+        width: 100%;
+        border: 1px solid rgba(148, 163, 184, 0.28);
+        border-radius: 12px;
+        background: #0f172a;
+        color: #e5e7eb;
+        padding: 0.65rem 0.75rem;
+        font: inherit;
+      }
+
+      .visually-hidden {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+      }
+
+      .control-label-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+      }
+
+      #addGeometryButton {
+        width: 26px;
+        height: 26px;
+        border: 1px solid rgba(148, 163, 184, 0.35);
+        border-radius: 999px;
+        background: rgba(15, 23, 42, 0.65);
+        color: #fff;
+        cursor: pointer;
+        font-size: 18px;
+        line-height: 1;
+      }
+
+      #addGeometryButton:hover {
+        border-color: rgba(236, 72, 153, 0.8);
+        background: rgba(219, 39, 119, 0.25);
+      }
+
+      .editor-tabs {
+        display: flex;
+        gap: 4px;
+        border: 1px solid rgba(148, 163, 184, 0.25);
+        border-radius: 999px;
+        background: rgba(15, 23, 42, 0.55);
+        padding: 3px;
+      }
+
+      .editor-tab {
+        border: 0;
+        border-radius: 999px;
+        background: transparent;
+        color: #94a3b8;
+        cursor: pointer;
+        font: inherit;
+        font-size: 0.82rem;
+        font-weight: 700;
+        padding: 0.32rem 0.72rem;
+      }
+
+      .editor-tab[aria-selected="true"] {
+        background: #db2777;
+        color: #fff;
+      }
+
+      .editor-tab:focus-visible,
+      #addGeometryButton:focus-visible {
+        outline: 2px solid #38bdf8;
+        outline-offset: 2px;
+      }
+
+      #editorWrap[data-active-tab="wgsl"] .editor-surface--js,
+      #editorWrap[data-active-tab="js"] .editor-surface--wgsl {
+        display: none;
+      }
+
+      .brand-title {
+        display: flex;
+        align-items: center;
+        gap: 0.55rem;
+      }
+
+      .brand-title span {
+        min-width: 0;
+      }
+
+      .brand-logo {
+        width: clamp(34px, 4vw, 46px);
+        height: auto;
+        flex: 0 0 auto;
+        filter: drop-shadow(0 8px 18px rgba(14, 165, 233, 0.28));
       }
     </style>
   </head>
   <body>
-    <div id="info">
-      <div id="controls">
-        <span id="statusSpan">
-          <span id="compiledStatus" style="display: none;">Compiled</span>
-          <span id="errorStatus" style="display: none;">Error</span>
-        </span>
-        Geometry
-        <select id="geometrySelect">
-          <option value="plane" selected>Plane</option>
-          <option value="box">Box</option>
-        </select>
-        Camera
-        <select id="cameraSelect">
-          <option value="orthographic" selected>Orthographic</option>
-          <option value="perspective">Perspective</option>
-        </select>
-        Rotation
-        <input id="rotationCheckbox" type="checkbox">
-      </div>
-      <a id="sourceLink" href="https://github.com/takahirox/online-wgsl-editor" target="_blank">GitHub</a>
-      <textarea id="shaderTextarea" spellcheck="false"></textarea>
+    <div id="app">
+      <aside class="sidebar">
+        <div class="brand">
+          <h1 class="brand-title">
+            <span>SigmaGPU Academy</span>
+            <svg class="brand-logo" viewBox="0 0 64 64" role="img" aria-label="SigmaGPU Academy logo">
+              <rect x="2" y="2" width="60" height="60" rx="14" fill="#062a6e" stroke="rgba(255,255,255,0.18)"></rect>
+              <text x="31" y="46" text-anchor="middle" font-family="Georgia, serif" font-size="40" fill="#ffffff">&#931;</text>
+              <circle cx="50" cy="14" r="4" fill="#22d3ee"></circle>
+            </svg>
+          </h1>
+                    <p class="brand-copy">Edit the shader and watch the preview update as it compiles.</p>
+        </div>
+
+        <button id="statusButton" type="button" data-state="neutral" aria-expanded="false" aria-controls="errorTrace" disabled>
+          <span id="statusDot" aria-hidden="true"></span>
+          <span>
+            <span id="statusText">Starting</span>
+            <span id="statusDetail">Checking WebGPU</span>
+          </span>
+          <span id="statusChevron" aria-hidden="true">&rsaquo;</span>
+        </button>
+
+        <nav class="controls" aria-label="Editor controls">
+          <div class="control">
+            <div class="control-label-row">
+              <label for="geometrySelect">Geometry</label>
+              <button id="addGeometryButton" type="button" aria-label="Create new JS geometry helper" title="Create new JS geometry helper">+</button>
+            </div>
+            <select id="geometrySelect">
+              <option value="plane" selected>Plane</option>
+              <option value="box">Box</option>
+            </select>
+          </div>
+
+          <div class="control">
+            <label for="cameraSelect">Camera</label>
+            <select id="cameraSelect">
+              <option value="orthographic" selected>Orthographic</option>
+              <option value="perspective">Perspective</option>
+            </select>
+          </div>
+
+          <label class="control control--toggle" for="rotationCheckbox">
+            <span>Rotation</span>
+            <input id="rotationCheckbox" type="checkbox">
+          </label>
+        </nav>
+
+
+        <section class="sidebar-section" aria-labelledby="interactionsHeading">
+          <h2 id="interactionsHeading">Interactions</h2>
+          <details class="interaction-dropdown">
+            <summary>Mouse and keyboard uniforms</summary>
+            <div class="interaction-list">
+              <p class="interaction-group">Mouse</p>
+              <label class="interaction-option">
+                <input type="checkbox" data-interaction="pointer">
+                <span>
+                  <strong>Pointer position</strong>
+                  <code>unif.iPointer: vec2&lt;f32&gt;</code>
+                </span>
+              </label>
+              <label class="interaction-option">
+                <input type="checkbox" data-interaction="pointerDown">
+                <span>
+                  <strong>Pointer press</strong>
+                  <code>unif.iPointerDown: f32</code>
+                </span>
+              </label>
+              <label class="interaction-option">
+                <input type="checkbox" data-interaction="drag">
+                <span>
+                  <strong>Drag offset</strong>
+                  <code>unif.iDrag: vec2&lt;f32&gt;</code>
+                </span>
+              </label>
+              <label class="interaction-option">
+                <input type="checkbox" data-interaction="wheel">
+                <span>
+                  <strong>Wheel zoom</strong>
+                  <code>unif.iWheel: f32</code>
+                </span>
+              </label>
+              <p class="interaction-group">Keyboard</p>
+              <label class="interaction-option">
+                <input type="checkbox" data-interaction="keys">
+                <span>
+                  <strong>WASD / arrow keys</strong>
+                  <code>unif.iKeys: vec2&lt;f32&gt;</code>
+                </span>
+              </label>
+              <label class="interaction-option">
+                <input type="checkbox" data-interaction="action">
+                <span>
+                  <strong>Space action</strong>
+                  <code>unif.iAction: f32</code>
+                </span>
+              </label>
+            </div>
+          </details>
+          <p class="section-hint">Checked interactions update their uniform. Unchecked uniforms are zero. Keyboard input is ignored while editing.</p>
+        </section>
+
+        <section class="sidebar-section" aria-labelledby="examplesHeading">
+          <h2 id="examplesHeading">Examples</h2>
+          <label class="visually-hidden" for="exampleSelect">Example</label>
+          <select id="exampleSelect">
+            <option value="current" selected>1. UV Lerp</option>
+            <option value="pointer-glow">2. Pointer glow</option>
+            <option value="drag-pan">3. Drag pan</option>
+            <option value="keyboard-mover">4. Keyboard mover</option>
+            <option value="wheel-zoom">5. Wheel zoom</option>
+            <option value="combined">6. Combined interactions</option>
+          </select>
+          <p id="exampleDescription">The original default shader, lerping color from UV coordinates and time.</p>
+        </section>
+
+        <a id="sourceLink" href="https://github.com/EricEisaman/online-wgsl-editor" target="_blank" rel="noreferrer">GitHub</a>
+      </aside>
+
+      <main class="workspace">
+        <section class="panel" id="editorPanel" aria-label="Shader editor">
+          <div class="panel-header">
+            <h2>Editor</h2>
+            <div class="editor-tabs" role="tablist" aria-label="Editor language">
+              <button id="wgslTabButton" class="editor-tab" type="button" role="tab" aria-selected="true">WGSL</button>
+              <button id="jsTabButton" class="editor-tab" type="button" role="tab" aria-selected="false">JS</button>
+            </div>
+          </div>
+          <div class="editor-wrap" id="editorWrap" data-active-tab="wgsl">
+            <textarea id="shaderTextarea" spellcheck="false" aria-label="WGSL shader source"></textarea>
+            <textarea id="javascriptTextarea" spellcheck="false" aria-label="JavaScript geometry helpers"></textarea>
+            <button id="editorFullscreenButton" class="fullscreen-button" type="button" data-state="enter" aria-label="Enter editor fullscreen" title="Enter editor fullscreen">
+              <svg class="icon-enter" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M8 3H5a2 2 0 0 0-2 2v3"></path>
+                <path d="M16 3h3a2 2 0 0 1 2 2v3"></path>
+                <path d="M8 21H5a2 2 0 0 1-2-2v-3"></path>
+                <path d="M16 21h3a2 2 0 0 0 2-2v-3"></path>
+              </svg>
+              <svg class="icon-exit" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M8 3v3a2 2 0 0 1-2 2H3"></path>
+                <path d="M21 8h-3a2 2 0 0 1-2-2V3"></path>
+                <path d="M3 16h3a2 2 0 0 1 2 2v3"></path>
+                <path d="M16 21v-3a2 2 0 0 1 2-2h3"></path>
+              </svg>
+            </button>
+          </div>
+        </section>
+
+        <section class="panel" id="previewPanel" aria-label="Shader preview">
+          <div class="panel-header">
+            <h2>Preview</h2>
+            <span>WebGPU</span>
+          </div>
+          <div id="previewMount">
+            <button id="previewFullscreenButton" class="fullscreen-button" type="button" data-state="enter" aria-label="Enter preview fullscreen" title="Enter preview fullscreen">
+              <svg class="icon-enter" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M8 3H5a2 2 0 0 0-2 2v3"></path>
+                <path d="M16 3h3a2 2 0 0 1 2 2v3"></path>
+                <path d="M8 21H5a2 2 0 0 1-2-2v-3"></path>
+                <path d="M16 21h3a2 2 0 0 0 2-2v-3"></path>
+              </svg>
+              <svg class="icon-exit" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M8 3v3a2 2 0 0 1-2 2H3"></path>
+                <path d="M21 8h-3a2 2 0 0 1-2-2V3"></path>
+                <path d="M3 16h3a2 2 0 0 1 2 2v3"></path>
+                <path d="M16 21v-3a2 2 0 0 1 2-2h3"></path>
+              </svg>
+            </button>
+          </div>
+        </section>
+      </main>
     </div>
+
+    <aside id="errorTrace" aria-label="WGSL error trace" hidden>
+      <div class="trace-header">
+        <div>
+          <p class="eyebrow">Diagnostics</p>
+          <h2>Error trace</h2>
+        </div>
+        <div class="trace-actions">
+          <button id="copyTraceButton" type="button">Copy</button>
+          <button id="closeTraceButton" type="button" aria-label="Close error trace" title="Close error trace">&times;</button>
+        </div>
+      </div>
+      <p id="traceSummary"></p>
+      <div id="traceList" role="list"></div>
+      <p id="traceEmpty" hidden>No diagnostics for the current shader.</p>
+    </aside>
+
     <script id="defaultShader" type="wgsl">
 struct VertexOutput {
   @builtin(position) position: vec4<f32>,
@@ -109,6 +1037,12 @@ struct Uniform {
   normal_matrix: mat3x3<f32>,
   resolution: vec2<f32>,
   elapsedTime: f32, // in seconds
+  iPointer: vec2<f32>,
+  iDrag: vec2<f32>,
+  iKeys: vec2<f32>,
+  iPointerDown: f32,
+  iWheel: f32,
+  iAction: f32,
 };
 
 @group(0) @binding(0)
@@ -135,15 +1069,107 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     <script type="module">
       import App, {UnsupportedWebGPUError} from './src/index.js';
 
+      const showStartupTrace = (error, entry) => {
+        const statusButton = document.getElementById('statusButton');
+        const statusText = document.getElementById('statusText');
+        const statusDetail = document.getElementById('statusDetail');
+        const errorTrace = document.getElementById('errorTrace');
+        const traceSummary = document.getElementById('traceSummary');
+        const traceList = document.getElementById('traceList');
+        const traceEmpty = document.getElementById('traceEmpty');
+        const copyTraceButton = document.getElementById('copyTraceButton');
+        const closeTraceButton = document.getElementById('closeTraceButton');
+
+        statusButton.dataset.state = 'error';
+        statusButton.disabled = false;
+        statusText.textContent = error instanceof UnsupportedWebGPUError
+          ? 'WebGPU unavailable'
+          : 'Startup error';
+        statusDetail.textContent = entry.message;
+        traceSummary.textContent = '1 error';
+        traceEmpty.hidden = true;
+
+        const item = document.createElement('div');
+        item.setAttribute('role', 'listitem');
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'trace-entry';
+        button.dataset.severity = 'error';
+
+        const meta = document.createElement('span');
+        meta.className = 'trace-entry__meta';
+        meta.textContent = `error • startup • no source location • ${
+          new Date(entry.timestamp).toLocaleTimeString([], {hour12: false})
+        }`;
+
+        const message = document.createElement('span');
+        message.className = 'trace-entry__message';
+        message.textContent = entry.message;
+
+        button.append(meta, message);
+        item.appendChild(button);
+        traceList.replaceChildren(item);
+
+        const setTraceOpen = open => {
+          errorTrace.hidden = !open;
+          statusButton.setAttribute('aria-expanded', String(open));
+          if (open) {
+            closeTraceButton.focus();
+          } else {
+            statusButton.focus();
+          }
+        };
+
+        statusButton.addEventListener('click', () => {
+          setTraceOpen(errorTrace.hidden);
+        });
+        closeTraceButton.addEventListener('click', () => {
+          setTraceOpen(false);
+        });
+        document.addEventListener('keydown', event => {
+          if (event.key === 'Escape' && !errorTrace.hidden) {
+            setTraceOpen(false);
+          }
+        });
+        copyTraceButton.addEventListener('click', async () => {
+          try {
+            await navigator.clipboard.writeText(
+              `[${entry.timestamp}] ERROR startup ${entry.message}`);
+            copyTraceButton.textContent = 'Copied';
+          } catch (copyError) {
+            copyTraceButton.textContent = 'Copy failed';
+          }
+          window.setTimeout(() => {
+            copyTraceButton.textContent = 'Copy';
+          }, 1400);
+        });
+      };
+
       const run = async () => {
         let app;
         try {
           app = await App.create();
         } catch (error) {
-          if (error instanceof UnsupportedWebGPUError) {
-            window.alert(error);
+          console.error(error);
+          const entry = {
+            timestamp: new Date().toISOString(),
+            phase: 'startup',
+            severity: 'error',
+            message: error.message || String(error),
+            lineNum: null,
+            linePos: null,
+            offset: null,
+            length: null,
+            sourceLine: '',
+            handled: false
+          };
+          document.dispatchEvent(new CustomEvent('wgsl-runtime-error', {
+            detail: entry
+          }));
+          if (!entry.handled) {
+            showStartupTrace(error, entry);
           }
-          throw error;
+          return;
         }
         app.start();
       };
